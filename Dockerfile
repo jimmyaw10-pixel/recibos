@@ -1,4 +1,5 @@
-# Imagen oficial con Chromium y dependencias listas
+# API IBAL — solo Railway (Playwright + Express)
+# El front `pagos/` se publica en Azure Blob, no aquí.
 FROM mcr.microsoft.com/playwright:v1.50.1-jammy
 
 WORKDIR /app
@@ -11,9 +12,6 @@ RUN npm install --omit=dev
 
 COPY server.js ./
 COPY public ./public
-COPY pagos ./pagos
 
-# Railway asigna PORT automáticamente
 EXPOSE 3000
-
 CMD ["npm", "start"]

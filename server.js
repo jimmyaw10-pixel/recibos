@@ -1,14 +1,11 @@
 /**
- * Plataforma API IBAL — consulta por JSON
+ * API IBAL (Railway) — el front `pagos/` vive en Azure Blob (estático).
  *
- * POST /api/consulta
- *   { "matricula": "129977" }
+ * GET/POST /api/consulta  { "matricula": "129977" }
+ * GET /api/health
+ * GET /bridge.html  — puente postMessage para Azure (evita CORS si hace falta)
  *
- * POST /api/consulta  (varias)
- *   { "matriculas": ["129977", "100200"] }
- *
- * Respuesta:
- *   { "ok": true, "pendiente": true, "matricula": "129977", "factura": "22113525", "monto": 43600, "moneda": "COP" }
+ * CORS habilitado para orígenes Azure / cualquier dominio.
  */
 
 const path = require('path');
@@ -273,26 +270,20 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'ibal-consulta', ts: Date.now() });
 });
 
-app.get('/', (_req, res) => {
-  res.redirect('/pagos/');
-});
-
-// Estáticos después de las rutas /api (evita que HTML tape el JSON)
-app.use('/pagos', express.static(path.join(__dirname, 'pagos')));
+// Solo API + bridge (el UI pagos está en Azure Blob)
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.use((req, res) => {
   if (req.path.startsWith('/api')) {
     return res.status(404).json({ ok: false, error: 'Ruta API no encontrada' });
   }
-  res.status(404).send('No encontrado');
+  res.status(404).send('API IBAL — usa GET/POST /api/consulta');
 });
 
 app.listen(PORT, () => {
   console.log(`IBAL API en http://localhost:${PORT}`);
   console.log(`GET/POST /api/consulta  { "matricula": "129977" }`);
-  console.log(`UI pagos: http://localhost:${PORT}/pagos/`);
-  // Precalienta Chromium para la primera consulta
+  console.log(`Bridge Azure: http://localhost:${PORT}/bridge.html`);
   getBrowser().catch((e) => console.warn('Warmup browser:', e.message));
 });
 
