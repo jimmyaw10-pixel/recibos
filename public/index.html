@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Consulta deuda IBAL</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Outfit:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg0: #073b4c;
+      --bg1: #0a6c74;
+      --foam: #e8f6f5;
+      --ink: #062832;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Outfit, system-ui, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1000px 500px at 0% 0%, #19a7b5 0%, transparent 55%),
+        linear-gradient(165deg, var(--bg0), var(--bg1));
+    }
+    .wrap { width: min(480px, calc(100% - 2rem)); margin: 0 auto; padding: 14vh 0 2rem; }
+    h1 {
+      font-family: Fraunces, Georgia, serif;
+      color: var(--foam);
+      font-size: clamp(2rem, 6vw, 2.6rem);
+      margin: 0 0 .35rem;
+    }
+    .lead { color: rgba(232,246,245,.85); margin: 0 0 1.25rem; }
+    .panel {
+      background: rgba(255,255,255,.95);
+      border-radius: 16px;
+      padding: 1.2rem;
+      box-shadow: 0 16px 40px rgba(0,20,30,.25);
+    }
+    label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .4rem; }
+    .row { display: flex; gap: .55rem; }
+    input {
+      flex: 1;
+      border: 1.5px solid #b7d5db;
+      border-radius: 12px;
+      padding: .85rem 1rem;
+      font: inherit;
+      font-size: 1.1rem;
+    }
+    input:focus { outline: 2px solid #118ab2; border-color: transparent; }
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 0 1.1rem;
+      font: inherit;
+      font-weight: 600;
+      background: var(--bg0);
+      color: #fff;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .6; cursor: wait; }
+    .hint { margin: .5rem 0 0; font-size: .8rem; color: #4d6f78; }
+    #out { margin-top: 1rem; }
+    .debt {
+      background: linear-gradient(135deg, #062832, #0a6c74);
+      color: #fff;
+      border-radius: 14px;
+      padding: 1rem 1.1rem;
+    }
+    .debt .lbl { margin: 0; opacity: .8; font-size: .8rem; }
+    .debt .val {
+      margin: .15rem 0 0;
+      font-family: Fraunces, Georgia, serif;
+      font-size: 2.3rem;
+      font-weight: 700;
+    }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .8rem; }
+    .meta div { background: #f3fbfb; border-radius: 10px; padding: .6rem .7rem; }
+    .meta span { display: block; font-size: .72rem; color: #5a7a82; }
+    .msg { border-radius: 12px; padding: .85rem 1rem; }
+    .msg.ok { background: #e6faf3; color: #0b6b52; }
+    .msg.err { background: #ffe8ee; color: #9b1d3b; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Consulta IBAL</h1>
+    <p class="lead">Ingresa la matrícula y consulta la deuda.</p>
+    <section class="panel">
+      <form id="f">
+        <label for="m">Matrícula</label>
+        <div class="row">
+          <input id="m" type="text" inputmode="numeric" placeholder="Ej. 129977" required autocomplete="off" />
+          <button type="submit" id="b">Consultar</button>
+        </div>
+        <p class="hint">Consulta automática (sin favoritos ni pasos extras).</p>
+      </form>
+      <div id="out" aria-live="polite"></div>
+    </section>
+  </main>
+  <script>
+    const f = document.getElementById('f');
+    const m = document.getElementById('m');
+    const b = document.getElementById('b');
+    const out = document.getElementById('out');
+
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const matricula = m.value.replace(/\D+/g, '');
+      if (!matricula) return;
+
+      b.disabled = true;
+      b.textContent = 'Consultando…';
+      out.innerHTML = '';
+
+      try {
+        const res = await fetch('/api/consulta?matricula=' + encodeURIComponent(matricula));
+        const data = await res.json();
+
+        if (!data.ok) {
+          out.innerHTML = '<div class="msg err">' + esc(data.error || 'Error') + '</div>';
+          return;
+        }
+        if (!data.pendiente) {
+          out.innerHTML = '<div class="msg ok">' + esc(data.mensaje) +
+            ' · Matrícula ' + esc(data.matricula) + '</div>';
+          return;
+        }
+        out.innerHTML =
+          '<div class="debt"><p class="lbl">Deuda pendiente</p><p class="val">' +
+          esc(data.valor_formato) + '</p></div>' +
+          '<div class="meta">' +
+          '<div><span>Matrícula</span><strong>' + esc(data.matricula) + '</strong></div>' +
+          '<div><span>Factura</span><strong>' + esc(data.numero_factura) + '</strong></div>' +
+          '</div>';
+      } catch (err) {
+        out.innerHTML = '<div class="msg err">No se pudo conectar con el servidor.</div>';
+      } finally {
+        b.disabled = false;
+        b.textContent = 'Consultar';
+      }
+    });
+
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
