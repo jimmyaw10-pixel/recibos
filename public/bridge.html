@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IBAL API Bridge</title>
+</head>
+<body>
+  <script>
+    /**
+     * Puente same-origin para fronts en Azure Blob / otros dominios.
+     * El padre envía: { type: 'ibal-consulta', matricula, requestId }
+     * Responde: { type: 'ibal-consulta-result', requestId, ok, data|error }
+     */
+    async function consultar(matricula) {
+      const url = '/api/consulta?matricula=' + encodeURIComponent(matricula);
+      const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+      const text = await res.text();
+      const trimmed = (text || '').trim();
+      if (!trimmed || trimmed.charAt(0) === '<') {
+        throw new Error('API no desplegada: /api/consulta devolvió HTML. Redesplega Railway.');
+      }
+      const data = JSON.parse(trimmed);
+      return { res: res, data: data };
+    }
+
+    window.addEventListener('message', async (event) => {
+      const msg = event.data;
+      if (!msg || msg.type !== 'ibal-consulta') return;
+
+      const requestId = msg.requestId;
+      const matricula = String(msg.matricula || '').replace(/\D+/g, '');
+      const target = event.source;
+
+      function reply(payload) {
+        try {
+          target.postMessage(
+            Object.assign({ type: 'ibal-consulta-result', requestId: requestId }, payload),
+            event.origin === 'null' ? '*' : event.origin
+          );
+        } catch (e) {
+          target.postMessage(
+            Object.assign({ type: 'ibal-consulta-result', requestId: requestId }, payload),
+            '*'
+          );
+        }
+      }
+
+      if (!matricula) {
+        reply({ ok: false, error: 'Matrícula inválida' });
+        return;
+      }
+
+      try {
+        const out = await consultar(matricula);
+        reply({
+          ok: true,
+          status: out.res.status,
+          data: out.data,
+        });
+      } catch (err) {
+        reply({
+          ok: false,
+          error: (err && err.message) || 'Error en consulta',
+        });
+      }
+    });
+
+    // Aviso al padre de que el puente está listo
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'ibal-bridge-ready' }, '*');
+    }
+  </script>
+</body>
+</html>

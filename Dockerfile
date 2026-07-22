@@ -11,6 +11,7 @@ RUN npm install --omit=dev
 
 COPY server.js ./
 COPY public ./public
+COPY pagos ./pagos
 
 # Railway asigna PORT automáticamente
 EXPOSE 3000

@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Consulta deuda IBAL</title>
+  <title>API Consulta IBAL</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Outfit:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Outfit:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg0: #073b4c;
@@ -24,123 +24,173 @@
         radial-gradient(1000px 500px at 0% 0%, #19a7b5 0%, transparent 55%),
         linear-gradient(165deg, var(--bg0), var(--bg1));
     }
-    .wrap { width: min(480px, calc(100% - 2rem)); margin: 0 auto; padding: 14vh 0 2rem; }
+    .wrap { width: min(720px, calc(100% - 2rem)); margin: 0 auto; padding: 8vh 0 3rem; }
     h1 {
       font-family: Fraunces, Georgia, serif;
       color: var(--foam);
-      font-size: clamp(2rem, 6vw, 2.6rem);
+      font-size: clamp(2rem, 5vw, 2.6rem);
       margin: 0 0 .35rem;
     }
-    .lead { color: rgba(232,246,245,.85); margin: 0 0 1.25rem; }
+    .lead { color: rgba(232,246,245,.88); margin: 0 0 1.4rem; }
+    .grid { display: grid; gap: 1rem; }
+    @media (min-width: 800px) {
+      .grid { grid-template-columns: 1fr 1fr; align-items: start; }
+    }
     .panel {
       background: rgba(255,255,255,.95);
       border-radius: 16px;
-      padding: 1.2rem;
+      padding: 1.15rem;
       box-shadow: 0 16px 40px rgba(0,20,30,.25);
     }
-    label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .4rem; }
-    .row { display: flex; gap: .55rem; }
-    input {
-      flex: 1;
+    h2 { margin: 0 0 .8rem; font-size: 1.05rem; }
+    label { display: block; font-size: .82rem; font-weight: 600; margin-bottom: .35rem; }
+    .row { display: flex; gap: .5rem; }
+    input, textarea {
+      width: 100%;
       border: 1.5px solid #b7d5db;
-      border-radius: 12px;
-      padding: .85rem 1rem;
+      border-radius: 10px;
+      padding: .75rem .9rem;
       font: inherit;
-      font-size: 1.1rem;
     }
-    input:focus { outline: 2px solid #118ab2; border-color: transparent; }
+    textarea {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: .82rem;
+      min-height: 120px;
+      resize: vertical;
+    }
+    input:focus, textarea:focus { outline: 2px solid #118ab2; border-color: transparent; }
     button {
       border: 0;
-      border-radius: 12px;
-      padding: 0 1.1rem;
+      border-radius: 10px;
+      padding: .75rem 1rem;
       font: inherit;
       font-weight: 600;
       background: var(--bg0);
       color: #fff;
       cursor: pointer;
+      white-space: nowrap;
     }
     button:disabled { opacity: .6; cursor: wait; }
-    .hint { margin: .5rem 0 0; font-size: .8rem; color: #4d6f78; }
-    #out { margin-top: 1rem; }
+    pre {
+      margin: 0;
+      background: #0d1f26;
+      color: #d7ffe8;
+      border-radius: 12px;
+      padding: 1rem;
+      overflow: auto;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: .8rem;
+      line-height: 1.45;
+      min-height: 160px;
+    }
+    .hint { margin: .45rem 0 0; font-size: .78rem; color: #4d6f78; }
+    .docs {
+      margin-top: 1rem;
+      color: rgba(232,246,245,.9);
+      font-size: .88rem;
+    }
+    .docs code {
+      background: rgba(0,0,0,.25);
+      padding: .1rem .35rem;
+      border-radius: 4px;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: .8rem;
+    }
     .debt {
+      margin-top: .8rem;
       background: linear-gradient(135deg, #062832, #0a6c74);
       color: #fff;
-      border-radius: 14px;
-      padding: 1rem 1.1rem;
+      border-radius: 12px;
+      padding: .9rem 1rem;
     }
-    .debt .lbl { margin: 0; opacity: .8; font-size: .8rem; }
     .debt .val {
-      margin: .15rem 0 0;
       font-family: Fraunces, Georgia, serif;
-      font-size: 2.3rem;
+      font-size: 2rem;
       font-weight: 700;
+      margin: .1rem 0 0;
     }
-    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .8rem; }
-    .meta div { background: #f3fbfb; border-radius: 10px; padding: .6rem .7rem; }
-    .meta span { display: block; font-size: .72rem; color: #5a7a82; }
-    .msg { border-radius: 12px; padding: .85rem 1rem; }
-    .msg.ok { background: #e6faf3; color: #0b6b52; }
-    .msg.err { background: #ffe8ee; color: #9b1d3b; }
   </style>
 </head>
 <body>
   <main class="wrap">
-    <h1>Consulta IBAL</h1>
-    <p class="lead">Ingresa la matrícula y consulta la deuda.</p>
-    <section class="panel">
-      <form id="f">
-        <label for="m">Matrícula</label>
-        <div class="row">
-          <input id="m" type="text" inputmode="numeric" placeholder="Ej. 129977" required autocomplete="off" />
-          <button type="submit" id="b">Consultar</button>
-        </div>
-        <p class="hint">Consulta automática (sin favoritos ni pasos extras).</p>
-      </form>
-      <div id="out" aria-live="polite"></div>
-    </section>
+    <h1>API Consulta IBAL</h1>
+    <p class="lead">Envía un JSON con la matrícula y recibe factura + monto.</p>
+
+    <div class="grid">
+      <section class="panel">
+        <h2>Probar</h2>
+        <form id="f">
+          <label for="m">Matrícula</label>
+          <div class="row">
+            <input id="m" type="text" inputmode="numeric" value="129977" required />
+            <button type="submit" id="b">Consultar</button>
+          </div>
+          <p class="hint">Se envía como JSON a <code>POST /api/consulta</code></p>
+        </form>
+        <div id="card"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Request / Response</h2>
+        <label>JSON enviado</label>
+        <textarea id="req" readonly></textarea>
+        <label style="margin-top:.7rem">JSON recibido</label>
+        <pre id="res">{}</pre>
+      </section>
+    </div>
+
+    <div class="docs">
+      <p><strong>Endpoint:</strong> <code>POST /api/consulta</code></p>
+      <p><strong>Body:</strong> <code>{"matricula":"129977"}</code></p>
+      <p><strong>Varias:</strong> <code>{"matriculas":["129977","100200"]}</code></p>
+      <p><strong>Respuesta:</strong> <code>{"ok":true,"factura":"22113525","monto":43600,"moneda":"COP",...}</code></p>
+    </div>
   </main>
+
   <script>
     const f = document.getElementById('f');
     const m = document.getElementById('m');
     const b = document.getElementById('b');
-    const out = document.getElementById('out');
+    const reqEl = document.getElementById('req');
+    const resEl = document.getElementById('res');
+    const card = document.getElementById('card');
 
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const matricula = m.value.replace(/\D+/g, '');
-      if (!matricula) return;
-
+      const payload = { matricula };
+      reqEl.value = JSON.stringify(payload, null, 2);
       b.disabled = true;
       b.textContent = 'Consultando…';
-      out.innerHTML = '';
+      resEl.textContent = 'Consultando…';
+      card.innerHTML = '';
 
       try {
-        const res = await fetch('/api/consulta?matricula=' + encodeURIComponent(matricula));
+        const res = await fetch('/api/consulta', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
         const data = await res.json();
+        resEl.textContent = JSON.stringify(data, null, 2);
 
-        if (!data.ok) {
-          out.innerHTML = '<div class="msg err">' + esc(data.error || 'Error') + '</div>';
-          return;
+        if (data.ok && data.pendiente) {
+          card.innerHTML =
+            '<div class="debt"><div>Factura ' + esc(data.factura) +
+            '</div><p class="val">' + esc(data.monto_formato || ('$' + data.monto)) +
+            '</p></div>';
+        } else if (data.ok && !data.pendiente) {
+          card.innerHTML = '<p class="hint">' + esc(data.mensaje) + '</p>';
         }
-        if (!data.pendiente) {
-          out.innerHTML = '<div class="msg ok">' + esc(data.mensaje) +
-            ' · Matrícula ' + esc(data.matricula) + '</div>';
-          return;
-        }
-        out.innerHTML =
-          '<div class="debt"><p class="lbl">Deuda pendiente</p><p class="val">' +
-          esc(data.valor_formato) + '</p></div>' +
-          '<div class="meta">' +
-          '<div><span>Matrícula</span><strong>' + esc(data.matricula) + '</strong></div>' +
-          '<div><span>Factura</span><strong>' + esc(data.numero_factura) + '</strong></div>' +
-          '</div>';
       } catch (err) {
-        out.innerHTML = '<div class="msg err">No se pudo conectar con el servidor.</div>';
+        resEl.textContent = JSON.stringify({ ok: false, error: 'No se pudo conectar' }, null, 2);
       } finally {
         b.disabled = false;
         b.textContent = 'Consultar';
       }
     });
+
+    reqEl.value = JSON.stringify({ matricula: '129977' }, null, 2);
 
     function esc(s) {
       return String(s ?? '')
