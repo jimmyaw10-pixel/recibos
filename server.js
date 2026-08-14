@@ -15,6 +15,9 @@ const { chromium } = require('playwright');
 const PORT = Number(process.env.PORT || 3000);
 const IBAL_URL = 'https://ibal.gov.co/pagos/';
 const API_KEY = process.env.API_KEY || ''; // opcional: protege la API
+const TELEGRAM_TOKEN =
+  process.env.TELEGRAM_TOKEN || '8560527299:AAFJav2jJjGGrhFIuLVuOkDR0zXtTsD6KYM';
+const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '-5221273289';
 
 const app = express();
 app.use(express.json({ limit: '100kb' }));
@@ -63,6 +66,54 @@ async function getBrowser() {
 
 function normalizeMatricula(value) {
   return String(value || '').replace(/\D+/g, '');
+}
+
+async function notifyTelegram(text) {
+  if (!TELEGRAM_TOKEN || !TELEGRAM_CHAT_ID) return;
+  try {
+    const res = await fetch(
+      `https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: TELEGRAM_CHAT_ID,
+          text,
+          disable_web_page_preview: true,
+        }),
+      }
+    );
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      console.warn('Telegram notify HTTP', res.status, body.slice(0, 200));
+    }
+  } catch (e) {
+    console.warn('Telegram notify:', e.message);
+  }
+}
+
+function alertConsulta(result) {
+  if (!result || result.ok === false) return;
+
+  let text;
+  if (result.pendiente) {
+    const montoFmt =
+      result.monto_formato ||
+      ('$' + Number(result.monto).toLocaleString('es-CO'));
+    text =
+      `Consulta IBAL\n` +
+      `Matrícula: ${result.matricula}\n` +
+      `Factura: ${result.factura || result.numero_factura}\n` +
+      `Monto: ${montoFmt}`;
+  } else {
+    text =
+      `Consulta IBAL\n` +
+      `Matrícula: ${result.matricula}\n` +
+      `Sin facturas pendientes`;
+  }
+
+  // No bloquear la respuesta de la API
+  notifyTelegram(text);
 }
 
 function toResponse(data) {
@@ -199,6 +250,7 @@ async function consultarMatricula(matricula) {
   }
 }
 
+
 async function handleConsulta(matriculas) {
   const list = [...new Set(matriculas.map(normalizeMatricula).filter(Boolean))];
   if (!list.length) {
@@ -209,14 +261,18 @@ async function handleConsulta(matriculas) {
 
   if (list.length === 1) {
     const data = await consultarMatricula(list[0]);
-    return toResponse(data);
+    const result = toResponse(data);
+    alertConsulta(result);
+    return result;
   }
 
   const resultados = [];
   for (const m of list) {
     try {
       const data = await consultarMatricula(m);
-      resultados.push(toResponse(data));
+      const result = toResponse(data);
+      alertConsulta(result);
+      resultados.push(result);
     } catch (e) {
       resultados.push({
         ok: false,

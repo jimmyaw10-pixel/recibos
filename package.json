@@ -6,6 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "mejoras": "node mejoras/server-local.js",
     "postinstall": "npx playwright install chromium || true"
   },
   "engines": {
